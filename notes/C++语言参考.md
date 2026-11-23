@@ -132,6 +132,7 @@ string t = s.substr(pos, len);    // 取段:从 pos 拷贝 len 个,**不动原�
 - **空容器上 pop_back/back 是 UB,不抛异常**(坑总集已立行):标准库的检查策略——**带参数的按参数查**(substr/erase 的 pos 越界抛 out_of_range,`at(i)` 查下标),**无参的动作**(operator[]/back/pop_back)默认调用者保证前置条件。151 的 pop_back 靠约束兜底(至少一词 ⇒ ans 非空)。
 - **substr / resize = 151 双解的化身**(151 问答):解一(拷贝派,O(n) 空间)`ans += s.substr(i+1, end-i)` 把词拷出来拼答案;解二(原地派,O(1) 空间)`s.resize(slow)` 把压实后的废尾一刀砍掉。erase/substr 是「删掉不要的/拿出想要的」对偶(14),resize 补上第三角「把长度钉在 k」——三个都在「原地改自己」和「拷贝出新串」两大阵营里站队:erase、resize 原地派,substr 独守拷贝派。
 - **宽容度不对称**(151 问答,与 14 的 erase 二参钳制同族):substr 的 len 要多了只是**钳到尾**——`substr(2, 1000)` 在 5 格串上老实给 [2, 末尾];但 pos 越界(pos > size())直接抛 out_of_range。规矩一句话:**pos 是「起点必须存在」,len 是「要多少给多少」**——erase 的 (pos, len) 同款规矩。30 坑7 未爆现场:线内边界写 j<n,尾块钳成短串、长度<L 必非词,自动走清窗分支,全池与严边界逐例一致——钳位替守卫干了一趟活;但 pos 越界(30 坑4 的死法)同一家函数不兜。
+- **substr 的三副参数与成本**(30 讲解):`substr(pos, len)` 定长取段 / `substr(pos)` 从 pos 拷到尾 / `substr()` 整串拷贝——三副都是**拷贝出新串**,O(len) 真拷字符;30 解一每块一次 substr(每次 O(L)),n 块合计 O(n·L) 就是全算法的主要开销——「取货的代价记在货长上」,块数账要省的正是这笔。`string c = s.substr(j, L);` 右边是临时串,c 从它**接管内存**(移动构造),字符不搬第二遍——每块一次拷贝,没有隐藏翻倍。
 - **resize(slow) ≡ erase(slow)**:同一刀的两种说法——「定长到 slow」/「从 slow 删到尾」,151 压实收尾处恰好等价。边界不同:erase 能删中段、只会变短;resize 只管总长(砍尾/撑尾),还能撑长。
 - **resize 只认长度,不认条件**(151 问答):它砍的是保留区外的废尾;151 多留的那格空格在 slow−1、**在保留区里面**,resize 的刀口够不着——「该不该少留一格」必须自己做成 `if(slow>0&&s[slow-1]==' ') slow--;`,决策在前、执行(下刀)在后。决策后置成 `pop_back()` 版等价,但删不掉。
 - **砍短只挪标记,不还仓库**:resize 砍短近似 O(1)——废字符物理上还躺在串里,capacity 一格不还,只是 size 之外「不算数」了(真想还内存有 shrink_to_fit,但它只是「请求」不保证)。这正是快慢指针框架「保留区 | 未扫区 | 废数据区」的收尾一幕。**resize 动 size,reserve 动 capacity**(自测 16):reserve 完 `v[0]` 照样 UB,下标只认 size。
@@ -424,3 +425,4 @@ dp[0] = 0;        // ← 炸:UBSan 报 reference binding to null pointer
 57. 30 解二上界写 `i <= s.size()-total`,total>n 时死在哪一步(i=n 靠什么合同活、i=n+1 靠什么合同死)?加法式 `i+total<=n` 为什么把无解写成边界条件?(指回 size_t 行)
 58. 30 线内边界写 `j<n` 不判 `j+L<=n` 为什么全池未爆?substr 的两副合同(len 钳尾/pos 抛)各兜什么、各不兜什么?「钳位兜底」和「算法正确」差在哪?
 59. 30 解一的四个哈希动作 `quota[w]++` / `quota.count(c)` / `cnt[c]--` / `cnt.clear()` 各在什么岗位?哪个带插入副作用、为什么那里敢用?clear 与逐键 erase 的差别?
+60. substr 的三副参数各取哪段?两副合同(len 钳尾/pos 抛)各管哪个参数?30 解一为什么总开销是 O(n·L)——「取货的代价记在什么上」?
