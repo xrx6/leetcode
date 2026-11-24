@@ -2,7 +2,7 @@
 // 链接:https://leetcode.cn/problems/substring-with-concatenation-of-all-words/?envType=study-plan-v2&envId=top-interview-150
 // 状态:看题解后理解(滑动窗口第三面镜子:词等长 L ⇒ 起点按 mod L 分道,
 //   块当货、词账本当统计量,非词清窗/超额即缩/恰满收起点吐一件继续——
-//   求所有起点型;O(n·L)/O(m·L);待自己敲一遍 AC)
+//   求所有起点型;O(n·L)/O(m·L));自敲修正后 AC(2026-11-24)
 //
 // 思路:
 //   题眼三连:「所有词等长 L」+「每词恰用一次(多重集对账)」+「收集
