@@ -364,6 +364,12 @@ dp[0] = 0;        // ← 炸:UBSan 报 reference binding to null pointer
 - **auto 填出来到底什么类型**(12 问答):看右边。`auto it = tab.rbegin()`,tab 是 `const map<int,string>` → `std::reverse_iterator<map<int,string>::const_iterator>`:最里层是 const_iterator(容器声明成 const,一格整个准看不准改,连 `it->second` 都只读);外裹 reverse_iterator 外壳——里面裹的还是正向迭代器,只是 `++` 被翻译成「往小走」,且 rbegin() 裹的正是 end():方向反过来后,解引用取 base()−1,「尾后一格」恰好落在最后一个元素(最大键)上。这串手写 60 多字符没人受得了;auto 顺带让同一句在 vector 版/map 版通用。
 - **rand()%n = 取余造随机下标**:rand() 吐 [0,RAND_MAX] 的伪随机整数,%n 的余数必落 0..n-1(时钟:%12 必落 0..11),恰好是合法下标全体 → 等概率命中每个元素。严格讲 RAND_MAX+1 不被 n 整除时有极微偏差,刷题忽略;工程用 mt19937 + uniform_int_distribution(无偏且可复现)。
 
+## 定长数组初始化与 `memset`（0036）
+
+- **声明时全零**。`int rows[9][9] = {0};` 把第一个 `int` 显式初始化为 `0`，其余元素根据聚合初始化规则也补为 `0`。`int rows[9][9]{};` 的结果相同，`bool seen[9][9]{};` 则全是 `false`。换成 `{1}` 时，只有第一个元素是 `1`，其余仍为 `0`。
+- **已有数组按字节清零**。`std::memset(rows, 0, sizeof(rows));` 需要 `<cstring>`。它从数组起始位置开始，把 `sizeof(rows)` 个字节全部写为 `0`。这里 `rows` 是完整数组，`sizeof(rows)` 得到整个数组的字节数。
+- **按字节填充的效果**。当 `int` 占 4 字节时，`std::memset(rows, 1, sizeof(rows));` 会把每个 `int` 填成 `0x01010101`。需要让每个 `int` 都等于 `1` 时，逐行按元素赋值即可。[第 36 题题解](../面试经典150题/0036-有效的数独.cpp)
+
 ## 自测问题(不看上文试试)
 
 1. `arr[2]` 和 `*(arr+2)` 什么关系?
@@ -426,3 +432,4 @@ dp[0] = 0;        // ← 炸:UBSan 报 reference binding to null pointer
 58. 30 线内边界写 `j<n` 不判 `j+L<=n` 为什么全池未爆?substr 的两副合同(len 钳尾/pos 抛)各兜什么、各不兜什么?「钳位兜底」和「算法正确」差在哪?
 59. 30 解一的四个哈希动作 `quota[w]++` / `quota.count(c)` / `cnt[c]--` / `cnt.clear()` 各在什么岗位?哪个带插入副作用、为什么那里敢用?clear 与逐键 erase 的差别?
 60. substr 的三副参数各取哪段?两副合同(len 钳尾/pos 抛)各管哪个参数?30 解一为什么总开销是 O(n·L)——「取货的代价记在什么上」?
+61. `int rows[9][9] = {0};` 实际有几个元素为 `0`？换成 `{1}` 后有几个元素为 `1`？`memset` 的第三个参数以什么为单位？
