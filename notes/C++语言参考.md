@@ -56,6 +56,8 @@ reverse(s.begin() + start, s.begin() + i);   // 逐词翻:151 用它把整体翻
 
 用法见 `翻转/三次翻转.md`(189 / 151)。
 
+- 第 48 题用 `std::swap(a, b)`（`<utility>`）交换两个矩阵元素，再用 `std::reverse(row.begin(), row.end())`（`<algorithm>`）原地反转一整行。`row.end()` 是尾后位置，区间依然是左闭右开。[第 48 题题解](../面试经典150题/0048-旋转图像.cpp)
+
 ## cctype 字符分类:isalnum / tolower(125 语言点)
 
 ```cpp
@@ -284,7 +286,7 @@ for (const auto& x : v) {...}       // 只读引用:大对象(string/vector)省�
 - **什么时候用**:循环体只要元素的值、不需要下标 i——没有 `i<n` 就没有越界机会(121 只读价格,正合适)。
 - **什么时候不能用**:需要下标(和 `i-1` 比较、写另一个数组的位置,如 189 翻转区间)→ 传统下标循环。
 - 169 修 MLE 的 `for (auto& [k,v] : m)` 就是它 + **结构化绑定**(pair/键值对一次拆两个变量)。
-- 遍历二维:行必须 `auto& row`,否则每行整行拷贝;行内元素 `int x` 拷贝没成本:
+- **二维 `vector` 的每一行是一个 `vector<int>`**。第 48 题用 `auto& row` 绑定原矩阵的那一行，反转会写回原矩阵。写成 `auto row` 时每轮复制整行，`reverse` 仍能运行，但它修改的是该轮结束就销毁的副本。只读整行时可以用 `const auto& row` 避免复制。
 - **循环变量类型不必精确匹配**(0006 自敲):`for (int c : s)` 装 string 也编译——char→int 提升塞进 c,`rows[row] += c` 再 int→char 收窄挑中 operator+=(char),两次标准转换全程静默;char→int→char 往返恒保真,结果必对(未爆)。同族变体才开始无声丢值:`for (double d : v)` 装 vector<int> 之类。与坑总集 'IV' 行同在 int↔char 边界——那边多字符拼大 int 截断丢高位、错得响亮;这边单字符值域内,无声地对。
 - **只读重元素也付拷贝税**(0006 自敲):`for (string r : rows) x += r;` 每条桶整串拷进 r 再拼接,结果对但白拷 O(n)——上式 `const auto&` 那行说的正是它的解法,0006 的桶(string)就是「大对象」的活例。
 
@@ -433,3 +435,4 @@ dp[0] = 0;        // ← 炸:UBSan 报 reference binding to null pointer
 59. 30 解一的四个哈希动作 `quota[w]++` / `quota.count(c)` / `cnt[c]--` / `cnt.clear()` 各在什么岗位?哪个带插入副作用、为什么那里敢用?clear 与逐键 erase 的差别?
 60. substr 的三副参数各取哪段?两副合同(len 钳尾/pos 抛)各管哪个参数?30 解一为什么总开销是 O(n·L)——「取货的代价记在什么上」?
 61. `int rows[9][9] = {0};` 实际有几个元素为 `0`？换成 `{1}` 后有几个元素为 `1`？`memset` 的第三个参数以什么为单位？
+62. 第 48 题逐行调用 `std::reverse` 时，`auto row` 和 `auto& row` 分别让 `reverse` 修改哪一份数据？如果漏写 `&`，整个函数结束后矩阵处于哪一步？
