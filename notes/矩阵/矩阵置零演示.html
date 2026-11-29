@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>矩阵置零演示</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-size-base: 1rem;
+      --background: Canvas;
+      --foreground: CanvasText;
+      --muted: color-mix(in srgb, CanvasText 8%, Canvas);
+      --muted-foreground: color-mix(in srgb, CanvasText 75%, Canvas);
+      --viz-series-1: light-dark(#2155ad, #8bb9ff);
+    }
+    body {
+      margin: 2rem auto;
+      padding: 0 1rem;
+      max-width: 40rem;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 1rem; font-size: 1.35rem; }
+    .viz-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    .text-small { font-size: .875rem; }
+    .text-muted { color: var(--muted-foreground); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .btn {
+      font: inherit;
+      padding: .5rem .75rem;
+      border: 1px solid color-mix(in srgb, CanvasText 35%, Canvas);
+      border-radius: .35rem;
+    }
+    .btn-primary:enabled {
+      background: var(--viz-series-1);
+      color: light-dark(white, #101b2a);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>矩阵置零</h1>
+<div id="matrix-zeroes-walkthrough">
+  <div class="viz-row" aria-live="polite" aria-atomic="true">
+    <span class="step-label"></span>
+    <span class="edge-status text-small text-muted"></span>
+  </div>
+  <table class="tabular-nums" aria-label="当前矩阵"></table>
+  <div class="viz-row">
+    <button type="button" class="btn" data-step="-1">上一步</button>
+    <button type="button" class="btn btn-primary" data-step="1">下一步</button>
+  </div>
+</div>
+<style>
+  #matrix-zeroes-walkthrough {
+    display: grid;
+    justify-items: start;
+    gap: calc(var(--font-size-base) * .5);
+  }
+  #matrix-zeroes-walkthrough table {
+    border-spacing: .25rem;
+    color: var(--foreground);
+  }
+  #matrix-zeroes-walkthrough td {
+    width: 2.6rem;
+    height: 2rem;
+    text-align: center;
+    border-radius: .25rem;
+    background: var(--muted);
+  }
+  #matrix-zeroes-walkthrough td.marker {
+    font-weight: 500;
+    box-shadow: inset 0 -2px var(--viz-series-1);
+  }
+  #matrix-zeroes-walkthrough td.changed {
+    background: color-mix(in srgb, var(--viz-series-1) 23%, var(--background));
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('matrix-zeroes-walkthrough');
+    const table = root.querySelector('table');
+    const stepLabel = root.querySelector('.step-label');
+    const edgeStatus = root.querySelector('.edge-status');
+    const previous = root.querySelector('[data-step="-1"]');
+    const next = root.querySelector('[data-step="1"]');
+    const input = [[1, 2, 0, 4], [5, 6, 7, 8], [9, 0, 11, 12]];
+    const rows = input.length;
+    const cols = input[0].length;
+    const firstRowZero = input[0].includes(0);
+    const firstColZero = input.some(row => row[0] === 0);
+    const labels = ['原矩阵', '写入行列标记', '清零内部格子', '按记录处理首行首列'];
+    let step = 0;
+
+    function render() {
+      const matrix = input.map(row => [...row]);
+      const changed = new Set();
+      function clear(r, c) {
+        if (matrix[r][c] !== 0) changed.add(r * cols + c);
+        matrix[r][c] = 0;
+      }
+
+      if (step >= 1) {
+        for (let r = 1; r < rows; r++) {
+          for (let c = 1; c < cols; c++) {
+            if (matrix[r][c] === 0) {
+              clear(r, 0);
+              clear(0, c);
+            }
+          }
+        }
+      }
+      if (step >= 2) {
+        if (step === 2) changed.clear();
+        for (let r = 1; r < rows; r++) {
+          for (let c = 1; c < cols; c++) {
+            if (matrix[r][0] === 0 || matrix[0][c] === 0) clear(r, c);
+          }
+        }
+      }
+      if (step === 3) {
+        changed.clear();
+        if (firstRowZero) for (let c = 0; c < cols; c++) clear(0, c);
+        if (firstColZero) for (let r = 0; r < rows; r++) clear(r, 0);
+      }
+
+      stepLabel.textContent = labels[step];
+      edgeStatus.textContent = step === 0 ? '' : `首行原有 0：${firstRowZero ? '是' : '否'} · 首列原有 0：${firstColZero ? '是' : '否'}`;
+      previous.disabled = step === 0;
+      next.disabled = step === labels.length - 1;
+
+      const body = document.createElement('tbody');
+      matrix.forEach((row, r) => {
+        const line = body.insertRow();
+        row.forEach((value, c) => {
+          const cell = line.insertCell();
+          const marker = step >= 1 && step <= 2 && value === 0 && (r === 0) !== (c === 0);
+          const cleared = changed.has(r * cols + c);
+          cell.textContent = value;
+          cell.classList.toggle('marker', marker);
+          cell.classList.toggle('changed', cleared);
+          cell.setAttribute('aria-label', `(${r}, ${c})，${value}${marker ? '，行列标记' : ''}${cleared ? '，本步写入' : ''}`);
+        });
+      });
+      table.replaceChildren(body);
+    }
+
+    for (const button of [previous, next]) {
+      button.addEventListener('click', () => {
+        step += Number(button.dataset.step);
+        render();
+      });
+    }
+    render();
+  })();
+</script>
+  </main>
+</body>
+</html>
