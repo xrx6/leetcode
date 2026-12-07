@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>生命游戏原地两位编码演示</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-size-base: 1rem;
+      --background: Canvas;
+      --foreground: CanvasText;
+      --muted: color-mix(in srgb, CanvasText 8%, Canvas);
+      --muted-foreground: color-mix(in srgb, CanvasText 70%, Canvas);
+      --viz-series-1: light-dark(#2155ad, #8bb9ff);
+      --viz-series-2: light-dark(#b45309, #fbbf24);
+      --viz-ok: light-dark(#15803d, #4ade80);
+    }
+    body {
+      margin: 2rem auto;
+      padding: 0 1rem;
+      max-width: 44rem;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    h1 { margin: 0 0 .5rem; font-size: 1.35rem; }
+    .subtitle { margin: 0 0 1rem; font-size: .9rem; color: var(--muted-foreground); }
+    .viz-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    .text-small { font-size: .875rem; }
+    .text-muted { color: var(--muted-foreground); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .btn {
+      font: inherit;
+      padding: .45rem .75rem;
+      border: 1px solid color-mix(in srgb, CanvasText 35%, Canvas);
+      border-radius: .35rem;
+      background: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary:enabled {
+      background: var(--viz-series-1);
+      color: light-dark(white, #101b2a);
+      border-color: transparent;
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--viz-series-1) 18%, var(--background));
+      border-color: var(--viz-series-1);
+      font-weight: 600;
+    }
+    #gol-walkthrough {
+      display: grid;
+      justify-items: start;
+      gap: .75rem;
+    }
+    #gol-walkthrough table {
+      border-spacing: .35rem;
+      color: var(--foreground);
+    }
+    #gol-walkthrough td {
+      width: 4.2rem;
+      height: 3.4rem;
+      text-align: center;
+      border-radius: .35rem;
+      background: var(--muted);
+      vertical-align: middle;
+      padding: .2rem;
+    }
+    #gol-walkthrough td .dec {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    #gol-walkthrough td .bin {
+      display: block;
+      font-size: .75rem;
+      color: var(--muted-foreground);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    #gol-walkthrough td.current {
+      outline: 2px solid var(--viz-series-1);
+      background: color-mix(in srgb, var(--viz-series-1) 20%, var(--background));
+    }
+    #gol-walkthrough td.neighbor {
+      box-shadow: inset 0 0 0 1.5px var(--viz-series-2);
+    }
+    #gol-walkthrough td.live-old {
+      box-shadow: inset 0 -3px var(--viz-ok);
+    }
+    #gol-walkthrough td.neighbor.live-old {
+      box-shadow: inset 0 0 0 1.5px var(--viz-series-2), inset 0 -3px var(--viz-ok);
+    }
+    .info-box {
+      padding: .65rem .85rem;
+      border-radius: .35rem;
+      background: var(--muted);
+      font-size: .9rem;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .85rem;
+      font-size: .82rem;
+      color: var(--muted-foreground);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>289. 生命游戏：原地二进制两位编码</h1>
+    <p class="subtitle">每格用两位二进制 <code>[新][旧]</code>：读旧状态用 <code>&amp; 1</code>，写新状态活用 <code>|= 2</code>，第二趟统一 <code>&gt;&gt;= 1</code>。</p>
+
+    <div id="gol-walkthrough">
+      <div class="viz-row" role="group" aria-label="切换用例">
+        <button type="button" class="btn active" data-preset="counter">2×2 全 1（理解 &amp; 1 反例）</button>
+        <button type="button" class="btn" data-preset="example1">力扣示例 1（4×3）</button>
+      </div>
+
+      <div class="viz-row" aria-live="polite" aria-atomic="true">
+        <strong class="step-label"></strong>
+        <span class="step-count text-small text-muted tabular-nums"></span>
+      </div>
+
+      <table class="tabular-nums" aria-label="当前面板"></table>
+
+      <div class="info-box" aria-live="polite"></div>
+
+      <div class="legend">
+        <span><code>0 (00)</code> 死→死</span>
+        <span><code>1 (01)</code> 活→死</span>
+        <span><code>2 (10)</code> 死→活</span>
+        <span><code>3 (11)</code> 活→活</span>
+        <span>蓝框 = 当前格</span>
+        <span>黄框 = 8 邻居</span>
+        <span>绿底边 = 邻居旧活（&amp; 1 为 1）</span>
+      </div>
+
+      <div class="viz-row">
+        <button type="button" class="btn" data-step="reset">回到起点</button>
+        <button type="button" class="btn" data-step="-1">上一步</button>
+        <button type="button" class="btn btn-primary" data-step="1">下一步</button>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const PRESETS = {
+          counter: {
+            name: '2×2 全 1',
+            grid: [
+              [1, 1],
+              [1, 1],
+            ],
+          },
+          example1: {
+            name: '示例 1',
+            grid: [
+              [0, 1, 0],
+              [0, 0, 1],
+              [1, 1, 1],
+              [0, 0, 0],
+            ],
+          },
+        };
+
+        const root = document.getElementById('gol-walkthrough');
+        const table = root.querySelector('table');
+        const stepLabel = root.querySelector('.step-label');
+        const stepCount = root.querySelector('.step-count');
+        const infoBox = root.querySelector('.info-box');
+        const prevBtn = root.querySelector('[data-step="-1"]');
+        const nextBtn = root.querySelector('[data-step="1"]');
+        const resetBtn = root.querySelector('[data-step="reset"]');
+        const presetBtns = Array.from(root.querySelectorAll('[data-preset]'));
+
+        let presetKey = 'counter';
+        let steps = [];
+        let index = 0;
+
+        function clone(g) {
+          return g.map(row => [...row]);
+        }
+
+        function toBin2(v) {
+          return v.toString(2).padStart(2, '0');
+        }
+
+        function buildSteps(input) {
+          const m = input.length;
+          const n = input[0].length;
+          const board = clone(input);
+          const list = [];
+
+          list.push({
+            label: '初始面板',
+            board: clone(board),
+            current: null,
+            neighbors: [],
+            note: '每个格子只有最低位（旧状态）：0 表示死，1 表示活。第 1 位（新状态）目前全是 0。',
+            shifted: false,
+          });
+
+          for (let r = 0; r < m; r++) {
+            for (let c = 0; c < n; c++) {
+              let live = 0;
+              let missedIfEq1 = 0;
+              const neighbors = [];
+              for (let i = Math.max(0, r - 1); i <= Math.min(m - 1, r + 1); i++) {
+                for (let j = Math.max(0, c - 1); j <= Math.min(n - 1, c + 1); j++) {
+                  if (i === r && j === c) continue;
+                  const oldLive = (board[i][j] & 1) === 1;
+                  if (oldLive) live++;
+                  if (board[i][j] === 3) missedIfEq1++;
+                  neighbors.push({ r: i, c: j, oldLive, val: board[i][j] });
+                }
+              }
+
+              const oldSelf = board[r][c] & 1;
+              const nextLive = (oldSelf === 1 && (live === 2 || live === 3)) || (oldSelf === 0 && live === 3);
+              if (nextLive) board[r][c] |= 2;
+
+              let note = `扫描 (${r}, ${c})：旧状态=${oldSelf}，用 & 1 统计旧活邻居 live=${live}。`;
+              note += nextLive
+                ? ` 下一代存活 → 执行 |= 2，变为 ${board[r][c]} (${toBin2(board[r][c])})。`
+                : ` 下一代死亡 → 第 1 位保持 0，保持 ${board[r][c]} (${toBin2(board[r][c])})。`;
+              if (missedIfEq1 > 0) {
+                note += ` 注意：邻居中有 ${missedIfEq1} 个格子已是 3 (11)，若错写 == 1 会漏数！`;
+              }
+
+              list.push({
+                label: `第一趟：处理 (${r}, ${c})`,
+                board: clone(board),
+                current: { r, c },
+                neighbors,
+                note,
+                shifted: false,
+              });
+            }
+          }
+
+          for (let r = 0; r < m; r++) {
+            for (let c = 0; c < n; c++) {
+              board[r][c] >>= 1;
+            }
+          }
+
+          list.push({
+            label: '第二趟：全部 >>= 1 收尾',
+            board: clone(board),
+            current: null,
+            neighbors: [],
+            note: '所有格子右移一位：旧状态（第 0 位）被挤掉，新状态（第 1 位）落到最低位，得到下一代面板。',
+            shifted: true,
+          });
+
+          return list;
+        }
+
+        function render() {
+          const state = steps[index];
+          stepLabel.textContent = state.label;
+          stepCount.textContent = `第 ${index} / ${steps.length - 1} 步`;
+          infoBox.textContent = state.note;
+
+          prevBtn.disabled = index === 0;
+          resetBtn.disabled = index === 0;
+          nextBtn.disabled = index === steps.length - 1;
+
+          const neighborMap = new Map();
+          for (const nb of state.neighbors) {
+            neighborMap.set(`${nb.r},${nb.c}`, nb);
+          }
+
+          const body = document.createElement('tbody');
+          state.board.forEach((row, r) => {
+            const tr = body.insertRow();
+            row.forEach((val, c) => {
+              const td = tr.insertCell();
+              const isCur = state.current && state.current.r === r && state.current.c === c;
+              const nb = neighborMap.get(`${r},${c}`);
+              td.classList.toggle('current', Boolean(isCur));
+              td.classList.toggle('neighbor', Boolean(nb));
+              td.classList.toggle('live-old', Boolean(nb && nb.oldLive));
+
+              const dec = document.createElement('span');
+              dec.className = 'dec';
+              dec.textContent = val;
+
+              const bin = document.createElement('span');
+              bin.className = 'bin';
+              bin.textContent = state.shifted ? (val === 1 ? '活' : '死') : toBin2(val);
+
+              td.append(dec, bin);
+            });
+          });
+          table.replaceChildren(body);
+        }
+
+        function selectPreset(key) {
+          presetKey = key;
+          presetBtns.forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+          steps = buildSteps(PRESETS[key].grid);
+          index = 0;
+          render();
+        }
+
+        presetBtns.forEach(b => b.addEventListener('click', () => selectPreset(b.dataset.preset)));
+        prevBtn.addEventListener('click', () => { index--; render(); });
+        nextBtn.addEventListener('click', () => { index++; render(); });
+        resetBtn.addEventListener('click', () => { index = 0; render(); });
+
+        selectPreset(presetKey);
+      })();
+    </script>
+  </main>
+</body>
+</html>
