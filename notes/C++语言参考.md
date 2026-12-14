@@ -273,11 +273,66 @@ for (auto& [k,v] : m) {...}     // 遍历键值对,k 键 v 值(C++17)
 - 数组计数 `vector<int> count(N,0)` 只在「值域小且非负」时可用(构造时定长清零,不是 push_back——push_back 只在末尾追加,不改变「值→格子」的映射)。
 - **哈希原理三句话**(380 深入):①哈希函数把键搅成几乎随机的巨大整数(int 基本是自己变身,string 逐字符搅动),同键必同值(确定性),越散越好(均匀);②对桶数取余落桶(和 rand()%n 同一招);③同桶冲突用链挂起。查找 = 算一次哈希 + 走几步短链,与 n 无关 → **平均 O(1)**;最坏全挤一桶退化 O(n),故只承诺「平均」。装填因子 = size/桶数,超 1.0 触发 **rehash**(桶翻倍、全部重挂、迭代器全作废)——所以遍历时别插入。
 - **分工三件套**:只判存在 → `count(k)`(纯读探针,0/1,零副作用);判存在+接着读改 → `find(k)` 返回迭代器,`it != m.end()` 为找到,`it->first` 键 `it->second` 值(迭代器像指针,取成员用 `->`);已定位就改**省一次查找**且无插入风险。`m[k]` 仅在「确定存在或本来就想插入」时用。
+- **查到哪个键，就用哪个键取值**。0290 用当前字符查对应单词，0001 用补数 `x` 查之前的下标。`mp.count(x)` 只保证 `mp[x]` 已存在。若要把查询和取值放在一起，可以用 `auto it = mp.find(x);`，在 `it != mp.end()` 时读 `it->second`。
 - **`count(k)` 的返回值与「没填时默认值」(0290 问答)**:
   - `m.count(k)` 返回键 `k` 在表中的**出现次数**(类型 `size_t`)。因为 `unordered_map` 键唯一，返回值只可能是 **`1`(存在)** 或 **`0`(不存在)**，在 `if (m.count(k))` 里直接当真假用(C++20 也有更直观的 `m.contains(k)` 返回 `bool`)。注意是成员函数且传键本身(`m.count(k)`),不要写成 `count(m[k])`。
   - 键没填过时，表里**根本不存在这条记录**(`count(k)==0`,也不占 `size()`)。但一旦用 `m[k]` 读取不存在的键，`operator[]` 会自动插入该键并把值做**值初始化(默认构造)**：`int`/`double` → `0`，`bool` → `false`，`char` → `'\0'`(ASCII 0 空字符)，`string` → `""`(空串)，`vector` → 空容器，指针 → `nullptr`。所以 205/290 不先 `count` 直接写 `if (a[k] != v)`，首次遇到时拿 `""` 或 `'\0'` 去比，立刻误判返回 `false`。
 - **clear() = 账本重开的那一刀**(30 讲解):整表清空、size 归 0,一步到位——比逐键 erase 省「找下一个」的腿;清掉的只是账面,桶的底子一般还在,重建不归它管。30 非词作废用它,清账代价被「每件货进账一次、被清至多一次」摊平(又一本均摊账);配套动作是 l 挪到 j+L——清账不挪指针,窗前段照样挂着非词(30 坑2 的洞)。
 - **元素住哪桶由哈希值定**,与插入序无关,跨编译器还可能不同——依赖遍历顺序的代码都是错的;要按键有序遍历用 `map`。
+
+### 遍历键值对时的 `first` 和 `second`（0049）
+
+先看声明。对于 `unordered_map<string, vector<string>> mp`，一个元素是一个 `pair<const string, vector<string>>`。拿到一对键值后，**`first` 取键，`second` 取值**。两个名字指的是同一对里的两个成员，和遍历到第几组无关。它们是数据成员，不加 `()`。
+
+```cpp
+using namespace std;
+unordered_map<string, vector<string>> mp;
+mp["aet"].push_back("eat");
+mp["aet"].push_back("tea");
+
+vector<vector<string>> ans;
+for (auto p : mp) {
+    // p.first 是 "aet"，p.second 是 {"eat", "tea"}
+    // p.second[0] 才是组里的第一个词 "eat"
+    ans.push_back(p.second);
+}
+```
+
+| 手里拿到什么 | 怎么取键 | 怎么取值 |
+|---|---|---|
+| 范围 `for` 中的一对键值 `p` | `p.first` | `p.second` |
+| `auto it = mp.find("aet")`，已确认 `it != mp.end()` | `it->first` | `it->second`，等价于 `(*it).second` |
+| 已知键 `key` | 直接用 `key` | `mp[key]` 已经是值，不能再写 `mp[key].second`。缺键时会插入 |
+
+**为什么有时 `second` 是数字，有时是一组词？** 看声明的第二个类型。对 `unordered_map<char, int> quota`，`p.second` 是频次。对上面的 `mp`，它是 `vector<string>`。换成 `map` 仍然这样取键和值。
+
+| 写法 | 有没有复制当前键值对 | 在循环中执行 `p.second.clear()` 的效果 |
+|---|---|---|
+| `for (auto p : mp)`（本次 AC） | 有，键和整组字符串都复制 | 清空副本，表中原组不变 |
+| `for (auto& p : mp)` | 没有，引用表中元素 | 清空表中这一组 |
+| `for (const auto& p : mp)` | 没有，只读引用 | 编译不通过，适合只读遍历 |
+
+`auto` 让编译器推断类型，`&` 决定这里是否引用原元素。表中键有 `const` 限定，不能通过 `p.first` 改键。上面三种写法里，`ans.push_back(p.second)` 都会把这一组复制到答案。改用只读引用只省去进入循环时的那一次复制。
+
+C++17 还可以给两个成员直接起名，`key` 对应 `first`，`group` 对应 `second`。
+
+```cpp
+for (const auto& [key, group] : mp) {
+    ans.push_back(group);
+}
+```
+
+### 二维 vector 的两层 push_back
+
+先看点号左边的容器。去掉最外层的 `vector<...>`，剩下的就是一次应该传进去的元素类型。
+
+| 要做什么 | 左边的类型 | 写法 |
+|---|---|---|
+| 向一组加一个词 | `vector<string>` | `mp[key].push_back(s)` |
+| 向答案加一整组 | `vector<vector<string>>` | `ans.push_back(p.second)` |
+| 在答案末尾新建一组，再往里加词 | 先操作外层，再操作内层 | `ans.push_back({});` 然后 `ans.back().push_back(s);` |
+
+`push_back` 返回 `void`，所以不能链式调用。空的 `ans` 也不能直接用 `ans[0]` 或 `ans.back()`。要先创建那一组。对照 [按键分组](哈希表/按键分组.md) 看哈希表如何记录组下标。
 
 ## 范围 for(C++11)
 
@@ -503,3 +558,6 @@ if (!w.empty()) words.push_back(w); // 别漏：最后一个单词后面没有�
 63. 第 289 题原地两位编码 `[新][旧]` 中，`& 1`、`|= 2`、`>>= 1` 各自对第 0 位和第 1 位做了什么？为什么判旧活邻居不能写 `board[i][j] == 1`？`v & 2 == 2` 为什么错？
 64. `unordered_map::count(k)` 返回什么值？如果哈希表里还没存键 `k`，访问 `m[k]` 会给 `int`、`char`、`string` 各自填入什么默认值？为什么 `count(m[k])` 错了两件事？
 65. 用 `istringstream` 按空格拆词的四行骨架怎么写？如果改用手写逐字符攒单词，循环外为什么要多补一行 `if (!w.empty()) words.push_back(w);`？
+66. 已有 `mp["aet"] = {"eat", "tea"}`。遍历到这一项时，`p.first`、`p.second`、`p.second[0]` 各是什么？换成 `find` 返回的迭代器怎样取值？
+67. 把 `auto p` 改成 `const auto& p` 省了哪次复制？为什么 `ans.push_back(p.first)` 和 `ans.push_back().push_back(s)` 都不行？
+68. 在 0001 中，表里已有 `{3:0, 2:1}`，当前值是 4，目标和为 6。查到 2 后读 `mp[4]` 会返回什么，又会怎样改变表？换成 `find` 怎样取出正确下标？
