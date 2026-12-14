@@ -36,5 +36,6 @@
 | 哈希表/频次计数与账本扣减.md | 字符多重集校验=供给入账(++)→需求扣账(--)→判透支;383 长度 m≥n+不透支=包含,242 等长+不透支+非负和为0⇒全清零=相等;26 字母可降维定长数组,Unicode 需解码码点后哈希 | 383 / 242 |
 | [哈希表/按键分组.md](哈希表/按键分组.md) | 从比较两个词到按排序键收集原词，逐步跟踪分组，区分按键排序、按首次出现顺序和组内排序 | 242 / 49 |
 | [C++语言参考 · 哈希表查找与取值](C++语言参考.md#unordered_map哈希表) | 区分查询键与当前值，理解 `count`、`operator[]` 和 `find` 的区别 | 1 / 290 |
+| [C++语言参考 · 集合与映射怎么选](C++语言参考.md#集合与映射怎么选) | 对照 `unordered_set` 与 `unordered_map`，区分判重、记录下标和统计次数，理解先查再插的顺序 | 202 / 1 |
 | [C++语言参考 · 遍历键值对](C++语言参考.md#遍历键值对时的-first-和-second0049) | 对照 `p.first`、`p.second`、`it->second` 和 `mp[key]`，辨认复制与引用、二维数组的两层 `push_back` | 49 |
 | C++语言参考.md | 横向语言参考:坑总集、vector(布局/扩容/迭代器)、指针算术、class 与 return、unordered_map(哈希原理/分工三件套/count 返回值与值初始化默认值)、reverse、string vs vector<char>(兄弟不是父子)、string 删段取段定长(erase/substr/resize)、字符串按空格拆词(istringstream/手写攒词)、范围 for、VLA/二维 vector、空 vector 下标/无穷大初值、auto/rand、vector 两副括号(尖=类型,圆=初值)、cctype 字符分类(int 参数/负 char UB/两系:is 判别当真假非零≠1,to 变换非目标原样)、二分查找族(lower_bound/upper_bound:带等号给 lower)、定长数组初始化与 memset、位运算基础与优先级(`&`/`|=`/`>>=`) | — |

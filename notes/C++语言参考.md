@@ -334,6 +334,53 @@ for (const auto& [key, group] : mp) {
 
 `push_back` 返回 `void`，所以不能链式调用。空的 `ans` 也不能直接用 `ans[0]` 或 `ans.back()`。要先创建那一组。对照 [按键分组](哈希表/按键分组.md) 看哈希表如何记录组下标。
 
+## 集合与映射怎么选
+
+先想清楚**查到一个数之后，还需要知道什么**，再看遍历时是否需要按键排序。
+
+| 需要保存的信息 | 无需按键排序 | 按键有序（默认升序） |
+|---|---|---|
+| 只记哪些键出现过 | `unordered_set<int>` | `set<int>` |
+| 每个键还对应一个下标、次数等 | `unordered_map<int, int>` | `map<int, int>` |
+| 查找一个整数键的时间，集合或映射中有 n 个键 | 平均 O(1)，最坏 O(n) | O(log n) |
+
+### 0202 快乐数与 0001 两数之和
+
+快乐数只问「4 见过吗」。两数之和还问「之前的 4 在哪个下标」。用同一组输入 `{4, 7, 4}` 看两种记录的区别。
+
+```cpp
+#include <unordered_set>
+#include <unordered_map>
+#include <vector>
+using namespace std;
+
+void example() {
+    vector<int> nums = {4, 7, 4};
+    unordered_set<int> seen;
+    unordered_map<int, int> last;
+    for (int i = 0; i < 3; ++i) {
+        int x = nums[i];
+        seen.insert(x);
+        last[x] = i;
+    }
+    // seen 只有 4 和 7，last[4] 已从下标 0 更新为 2。
+    seen.erase(4);  // 只剩 7
+    seen.clear();   // 清空后 seen.empty() 为 true
+}
+```
+
+| 本轮下标 | 当前值 x | 插入前 seen.count(x) | 插入后 seen.size() | 写入后 last[x] |
+|---|---|---|---|---|
+| 0 | 4 | 0 | 1 | 0 |
+| 1 | 7 | 0 | 2 | 1 |
+| 2 | 4 | 1 | 2 | 2 |
+
+判重时要**先查再插**。如果先执行 `seen.insert(x)`，再问 `seen.count(x)`，第一次遇到 4 也会得到 1。集合没有 `seen[x]` 这种写法。
+
+### 为什么重复插入不会增加计数
+
+上面四种容器都要求键唯一。集合重复插入同一个键时，已有元素保持不变。映射中给 `last[x]` 赋值时，同一个键对应的下标会更新。要统计原数组里 4 出现了几次，可以用另一张映射，每读到一个数执行 `++freq[x]`。读完后 `freq[4]` 是 2，`freq.count(4)` 仍是 1。
+
 ## 范围 for(C++11)
 
 ```cpp
@@ -561,3 +608,5 @@ if (!w.empty()) words.push_back(w); // 别漏：最后一个单词后面没有�
 66. 已有 `mp["aet"] = {"eat", "tea"}`。遍历到这一项时，`p.first`、`p.second`、`p.second[0]` 各是什么？换成 `find` 返回的迭代器怎样取值？
 67. 把 `auto p` 改成 `const auto& p` 省了哪次复制？为什么 `ans.push_back(p.first)` 和 `ans.push_back().push_back(s)` 都不行？
 68. 在 0001 中，表里已有 `{3:0, 2:1}`，当前值是 4，目标和为 6。查到 2 后读 `mp[4]` 会返回什么，又会怎样改变表？换成 `find` 怎样取出正确下标？
+69. 依次读到 4、7、4，每次插入前 `seen.count(x)` 分别是多少？如果把查询移到插入后呢？
+70. 同样是查 4，为什么快乐数用集合就够了，两数之和还要记录下标？如果想按升序输出每个数和出现次数，选哪种容器？
