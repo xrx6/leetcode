@@ -1,0 +1,97 @@
+<div id="leetcode-30-window" aria-label="第 30 题滑动窗口演示">
+  <div class="viz-row controls">
+    <button type="button" class="btn" data-prev disabled>上一步</button>
+    <button type="button" class="btn" data-next>下一步</button>
+    <code data-position>off = 1，l = 1，j = 1</code>
+  </div>
+  <ol class="blocks tabular-nums" aria-label="偏移量为 1 的单词块">
+    <li><span class="text-small">1</span><code>bar</code></li>
+    <li><span class="text-small">4</span><code>foo</code></li>
+    <li><span class="text-small">7</span><code>foo</code></li>
+    <li><span class="text-small">10</span><code>bar</code></li>
+    <li><span class="text-small">13</span><code>baz</code></li>
+    <li><span class="text-small">16</span><code>foo</code></li>
+    <li><span class="text-small">19</span><code>xxx</code></li>
+  </ol>
+  <p data-event aria-live="polite">窗口为空，ans = []</p>
+</div>
+<style>
+  #leetcode-30-window .controls { margin-bottom: var(--font-size-base); }
+  #leetcode-30-window .blocks {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: calc(var(--font-size-base) * .25);
+    padding: 0;
+    margin: 0 0 calc(var(--font-size-base) * .5);
+    list-style: none;
+  }
+  #leetcode-30-window .blocks li { display: grid; text-align: center; }
+  #leetcode-30-window .blocks code { padding-block: calc(var(--font-size-base) * .35); }
+  #leetcode-30-window .blocks .in-window code {
+    background: color-mix(in srgb, var(--viz-series-1) 22%, var(--background));
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  #leetcode-30-window .blocks .current span { text-decoration: underline; }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('leetcode-30-window');
+  const prev = root.querySelector('[data-prev]');
+  const next = root.querySelector('[data-next]');
+  const blocks = Array.from(root.querySelectorAll('li'));
+  const position = root.querySelector('[data-position]');
+  const eventLine = root.querySelector('[data-event]');
+  const frames = [
+    [1, 1, false, '窗口为空，ans = []'],
+    [1, 1, true, '加入 bar'],
+    [1, 4, true, '加入 foo'],
+    [1, 7, true, '加入第二个 foo，foo 超额'],
+    [4, 7, true, '移出 bar，foo 依然超额'],
+    [7, 7, true, '移出左边的 foo，剩下一个 foo'],
+    [7, 10, true, '加入 bar'],
+    [7, 13, true, '加入 baz，窗口长度为 9，ans = [7]'],
+    [10, 13, true, '命中后移出最左边的 foo'],
+    [10, 16, true, '加入 foo，再次命中，ans = [7, 10]'],
+    [13, 16, true, '命中后移出最左边的 bar'],
+    [22, 19, false, '遇到 xxx，清空窗口，ans = [7, 10]']
+  ];
+  let step = 0;
+
+  function render() {
+    const [l, j, hasWindow, message] = frames[step];
+    position.textContent = `off = 1，l = ${l}，j = ${j}`;
+    eventLine.textContent = message;
+    blocks.forEach((block, index) => {
+      const start = 1 + index * 3;
+      const inWindow = hasWindow && l <= start && start <= j;
+      block.classList.toggle('in-window', inWindow);
+      block.classList.toggle('current', start === j);
+      if (start === j) block.setAttribute('aria-current', 'true');
+      else block.removeAttribute('aria-current');
+      const word = block.querySelector('code').textContent;
+      block.setAttribute('aria-label', `${start} ${word}，${inWindow ? '窗口内' : '窗口外'}`);
+    });
+    prev.disabled = step === 0;
+    next.disabled = step === frames.length - 1;
+  }
+
+  function restore(state) {
+    const saved = state?.privateContent?.step;
+    if (Number.isInteger(saved) && saved >= 0 && saved < frames.length) step = saved;
+    render();
+  }
+
+  function move(delta) {
+    step = Math.max(0, Math.min(frames.length - 1, step + delta));
+    render();
+    const [l, j] = frames[step];
+    window.openai?.setWidgetState?.({ modelContent: { l, j, off: 1 }, privateContent: { step } }).catch(() => {});
+  }
+
+  prev.addEventListener('click', () => move(-1));
+  next.addEventListener('click', () => move(1));
+  window.addEventListener('openai:set_globals', (event) => restore(event.detail?.globals?.widgetState));
+  restore(window.openai?.widgetState);
+})();
+</script>
