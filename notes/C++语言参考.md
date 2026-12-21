@@ -122,13 +122,107 @@ int k = upper_bound(v.begin(), v.end(), x) - v.begin();  // 第一个 >  x 的�
 
 - vector:`v.size()`(返回无符号 size_t;`v.size()-1` 在空 vector 时下溢成大数,循环会飞)
 - string:`s.size()` 或 `s.length()`,两者完全等价;vector 没有 length(),别记混
-  - **size() 不是 vector 的专利**(13 问答):标准库给所有容器发了一份公共接口合同——size/empty/begin/end/swap 谁都得会(唯一例外 forward_list),泛型算法和范围 for 才能通吃。string 也是容器:**专门装 char 的那个**,13 是仓库第一道收 string 参数的题
-  - 既然是容器,整套动作全有:下标 `s[i]`、范围 for `for (char c : s)`、`back()`、`push_back(c)`;map/set 也有 size()——169 的 `m.size()` 数的就是「不同键个数」
+  - `string`、`vector`、`deque`、`list`、`set`、`map` 和常用的哈希集合、哈希表都支持 `empty()` 和 `size()`。`forward_list` 有 `empty()`，没有 `size()`。169 中 `m.size()` 数的是不同键的个数。
+  - `string` 可以用 `s[i]`、`for (char c : s)`、`back()` 和 `push_back(c)`。`stack`、`queue` 和 `priority_queue` 也能判空、查大小，但没有公开的 `begin()` 和 `end()`，不能直接用范围 for 遍历。
   - 为什么有两个名字:string 比 STL 容器诞生得早,先有 length();STL 后来统一成 size(),string 两个都保留
   - `s.size()` 同样返回无符号 size_t,空串 `s.size()-1` 与 vector 同款下溢——125 自敲标本:`int r=s.size()-1` 立刻收进 int,回绕被转换截在原地(n≥1 根本不回绕;空串主流平台得 -1 恰好无害);**留在无符号域进比较/更长运算才是爆点**(如 `i < s.size()-1` 空串时右端巨大,循环飞);30 是真爆标本:减数不是 1 是 k=m·len(上限 150000>n),`i<=s.size()-k` 回绕恒真,循环一路走到 substr 抛 out_of_range——判官示例 k≤n 全没爆,同型潜伏(坑总集「size_t 减法当上界」行);参考版解二同型:`i <= s.size()-total` 在 total>n 时回绕,改用 `i + total <= n` 后无解时循环不进
   - 心智模型:`string ≈ vector<char> + 字符串专用操作`(+拼接、字典序比较、substr)——≈ 展开见下节「string 是 vector 吗」
-- 普通数组:`sizeof(arr)/sizeof(arr[0])`;C++17 可用 `std::size(arr)`
-  - **大坑**:数组传参后退化为指针,sizeof 变成指针大小(8 字节),此法失效 → 长度要当参数传
+- 原生数组没有成员函数 `arr.size()` 和 `arr.empty()`。C++17 引入了 `<iterator>` 中的 `size(arr)` 和 `empty(arr)`。对 `char arr[10000]`，它们分别返回 10000 和 `false`，即使用来模拟的栈里一个元素都没有。
+  - 在数组定义处也可以用 `sizeof(arr) / sizeof(arr[0])` 计算元素个数。形参写成 `char arr[]` 时，函数收到的是指针，`sizeof(arr)` 得到指针大小。此时要单独传长度，或用数组引用保留长度信息。
+
+## 栈和双端队列
+
+`stack<char> st;` 定义了一个名叫 `st` 的空栈，尖括号里的 `char` 表示每次存一个字符。存整数就写 `stack<int> nums;`。
+
+```cpp
+#include <iostream>
+#include <stack>
+using namespace std;
+
+int main() {
+    stack<char> st;
+    st.push('(');
+    st.push('[');
+    if (!st.empty()) {
+        char c = st.top();  // 复制栈顶，栈里仍有两个字符
+        st.pop();           // 只删除，不返回字符
+        cout << c << ' ' << st.top();  // 输出 [ (
+    }
+}
+```
+
+`top()` 和 `pop()` 都要求栈非空。`pop()` 的返回类型是 `void`，所以 `char c = st.pop();` 编译不通过。先取值再删除时，用 `char c` 保存副本，弹出后别再使用指向原栈顶的引用。
+
+### 数组能当栈用，为什么还要 stack
+
+栈规定后进先出。`stack` 只公开栈顶的读写操作，看到类型就知道访问顺序，写 `st[0]` 或 `st.erase(...)` 会在编译时被拦住。用 `vector` 或数组时，由自己保证只在同一端操作。
+
+| 动作 | `stack<char> st;` | `vector<char> v;` | `char a[10000]; int top = -1;` |
+|---|---|---|---|
+| 压入 `c` | `st.push(c)` | `v.push_back(c)` | `a[++top] = c` |
+| 读栈顶 | `st.top()` | `v.back()` | `a[top]` |
+| 弹出一个 | `st.pop()` | `v.pop_back()` | `--top` |
+| 是否为空 | `st.empty()` | `v.empty()` | `top == -1` |
+| 有效元素数 | `st.size()` | `v.size()` | `top + 1` |
+
+手写数组时，`top` 是最后一个有效下标。第一次入栈用 `++top`，先把 −1 加到 0 再写。依次存入 `(`、`[`、`{` 后，`top` 为 2。弹出一次后 `top` 变成 1，`a[2]` 可能仍是 `{`，但已不属于栈。再压入一个字符会覆盖它。写入前要保证还有容量，取值和弹出前都要保证 `top >= 0`。
+
+### push 和 push_back 用在哪
+
+`deque` 是双端队列（double-ended queue）。`stack` 和 `queue` 是容器适配器，默认都用 `deque` 存元素，各自只开放所需的操作。
+
+| 类型（头文件） | 插入 | 读取下一次要删除的元素 | 删除 |
+|---|---|---|---|
+| `stack`（`<stack>`） | `push(x)` | `top()` | `pop()` |
+| `queue`（`<queue>`） | `push(x)` | `front()` | `pop()` |
+| `vector`（`<vector>`）当栈 | `push_back(x)` | `back()` | `pop_back()` |
+| `deque`（`<deque>`）操作尾部 | `push_back(x)` | `back()` | `pop_back()` |
+| `deque` 操作头部 | `push_front(x)` | `front()` | `pop_front()` |
+
+```cpp
+deque<int> dq;
+dq.push_back(2);
+dq.push_back(3);
+dq.push_front(1);       // [1, 2, 3]
+cout << dq[1];          // 2
+dq.pop_front();         // [2, 3]
+dq.pop_back();          // [2]
+```
+
+在默认的底层容器上，`stack` 和 `queue` 的 `push` 都会调用 `push_back`。栈从尾部取出，队列从头部取出。队列的 `back()` 也能读，但它读的是队尾。也可以显式指定 `stack<char, vector<char>> st;`，对外仍然用 `push`、`top`、`pop`。
+
+`vector` 的元素连续存放，尾部追加均摊 O(1)，头部插删要移动后续元素，耗时 O(n)。`deque` 通常分段存储，支持两端 O(1) 插删。二者下标访问都是 O(1)，在中间插删最坏都是 O(n)。
+
+### cout 输出字符还是数字
+
+`cout << c` 根据 `c` 的类型选择输出方式。`char` 按字符输出，转成 `int` 后按整数输出。`const char` 中的 `const` 只限制修改，不改变输出方式。
+
+```cpp
+char c = '1';
+cout << c << ' ';                    // 1
+cout << static_cast<int>(c) << ' ';  // ASCII 环境下是 49
+cout << c - '0' << ' ';              // 整数 1，前提是 c 在 '0' 到 '9' 之间
+cout << static_cast<char>(65);       // ASCII 环境下是 A
+```
+
+### empty、clear 和 erase
+
+`empty()` 只查询，不改内容。`if (st.empty())` 表示栈空，`while (!st.empty()) st.pop();` 才会逐个弹出直到栈空。`stack` 和 `queue` 都没有 `clear()` 或 `erase()`。
+
+```cpp
+vector<int> v = {1, 2, 3, 4, 5};
+v.erase(v.begin());                 // 删掉 1，剩下 [2, 3, 4, 5]
+v.erase(v.begin() + 1);             // 当前下标 1 是 3，剩下 [2, 4, 5]
+v.erase(v.begin(), v.end());        // 删除整个区间，效果等同于 v.clear()
+
+string s = "hello";
+s.erase(2);                         // 从下标 2 删到末尾，剩下 "he"
+s.erase();                          // 清空，效果等同于 s.clear()
+```
+
+两次删除连续执行。第一次删除后，原来的 2 移到下标 0，3 移到下标 1。第二行重新调用 `begin()`，再往后走一格，所以删掉 3。`vector` 删除位置及之后的迭代器都会失效。
+
+`v.erase(v.begin() + i)` 接收指向元素的迭代器，要求 `0 <= i < v.size()`。`v.erase(i)` 和无参的 `v.erase()` 都不能这样用。只想删最后一个时，先确认非空，再用 `v.pop_back()`。
 
 ## string 删段·取段·定长:erase / substr / resize(14、151 问答)
 
@@ -788,3 +882,9 @@ if (!w.empty()) words.push_back(w); // 别漏：最后一个单词后面没有�
 77. 对 `[9, 3, 2, 3, 1, 10]`，如果集合先读到 2，如何判断它是不是起点？一共查了几次前一个数、几次后继？其中有几次后继查询失败？
 78. `for (auto& w : words)` 的 & 免掉的是哪层拷贝?哪层免不了——`need[w]` 为什么照拷?只读不写时更精确的声明是哪个、多保证了一件什么事?去掉 & 每轮白付什么,词长超过 15 还多一笔什么?想改原元素时 & 从省钱升级成什么?
 79. 对 `[[2, 3], [1, 5], [1, 3]]` 使用默认的 `sort`，结果是什么？比较哪两行时才需要看终点？
+80. 定义一个字符栈，压入 `(` 和 `[`，怎样取出并删除 `[`？为什么不能用 `char c = st.pop();`？
+81. 用数组模拟栈，`top` 从 −1 开始。压入三次再弹出一次后，栈顶下标和元素个数分别是多少？为什么 `empty(a)` 不能替代 `top == -1`？
+82. 依次加入 1、2、3，`stack` 和 `queue` 下次会分别删除谁？怎样只用 `deque` 实现这两种顺序？
+83. 在 ASCII 环境下，`char c = '1';` 后分别输出 `c`、`static_cast<int>(c)` 和 `c - '0'`，结果和类型各是什么？
+84. 从 `[1, 2, 3, 4, 5]` 连续删除下标 0、1，为什么留下 `[2, 4, 5]`？若要删除原来的 1 和 2，怎样一次删除一个区间？
+85. `empty()`、`clear()`、`erase()` 分别会不会修改容器？`string`、`vector` 和 `stack` 中，哪些可以无参调用 `erase()`？
