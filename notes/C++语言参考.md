@@ -367,6 +367,28 @@ for (; it != v.end(); ++it) *it;
 - 原地修改的题为什么还要返回值:改完的数组尾点是废数据,**有效长度只有写代码的人知道**,判题机自己看不出来。返回值 = 汇报「前 k 个是答案」,判题机只检查前 k 位。
 - 对照实例:27 `return i - nums.data()`,26 `return slow + 1`,80 `return slow`——全是这句汇报。
 
+### 成员变量和构造函数
+
+在 0155 和 0380 里，判题机会对同一个对象连续调用多个函数。**下次调用还要用的数据，放在类里作为成员变量。** 如果写成 `History() { stack<int> values; }`，这个局部变量在构造函数返回时就销毁了，其他成员函数也看不到它。
+
+```cpp
+#include <stack>
+using namespace std;
+
+class History {
+private:
+    stack<int> values;
+public:
+    History() {}
+    void push(int x) { values.push(x); }
+    bool empty() const { return values.empty(); }
+};
+```
+
+执行 `History a, b;` 时，两个对象各有一个栈。进入构造函数体之前，`values` 已经默认构造为空栈，所以函数体可以留空。执行 `a.push(5);` 后，`a.empty()` 返回 `false`，`b.empty()` 仍返回 `true`。
+
+空栈可以直接 `push(x)`。如果要用旧栈顶算出待压入的值，就得先对**准备读取的那个栈**判空。0155 第一次执行 `s.push(value)` 后，主栈已有元素，辅助栈 `mins` 仍为空，此时不能读 `mins.top()`。
+
 ## unordered_map(哈希表)
 
 ```cpp
@@ -888,3 +910,5 @@ if (!w.empty()) words.push_back(w); // 别漏：最后一个单词后面没有�
 83. 在 ASCII 环境下，`char c = '1';` 后分别输出 `c`、`static_cast<int>(c)` 和 `c - '0'`，结果和类型各是什么？
 84. 从 `[1, 2, 3, 4, 5]` 连续删除下标 0、1，为什么留下 `[2, 4, 5]`？若要删除原来的 1 和 2，怎样一次删除一个区间？
 85. `empty()`、`clear()`、`erase()` 分别会不会修改容器？`string`、`vector` 和 `stack` 中，哪些可以无参调用 `erase()`？
+86. 把 `stack<int> values;` 从类里移进构造函数体，为什么 `push()` 就找不到它了？留在类里时，构造函数体为空，谁负责初始化这个栈？
+87. 0155 把两个栈都弹空后再压入 7。刚执行完 `s.push(7)`，哪些栈能调用 `top()`？为什么只检查 `s.empty()` 不够？
