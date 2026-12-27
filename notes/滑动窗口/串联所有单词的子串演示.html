@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0030 串联所有单词的子串 · 滑动窗口演示</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --accent: light-dark(#1755a2, #9ccaff);
+    --surface: light-dark(#f1f4f8, #292e35);
+    --muted: light-dark(#526174, #bbc5d3);
+    --window: light-dark(#dbeaff, #193d64);
+    --line: light-dark(#b6c1d1, #65758a);
+  }
+  body {
+    max-width: 44rem;
+    margin: clamp(1.5rem, 6vw, 4rem) auto;
+    padding: 0 1rem;
+    font: 1rem/1.6 system-ui, sans-serif;
+    color: CanvasText;
+    background: Canvas;
+  }
+  h1 { margin: .25rem 0 1rem; font-size: clamp(1.35rem, 4vw, 1.8rem); }
+  .topic { color: var(--accent); font-size: .9rem; font-weight: 600; }
+  .example, code { font-family: ui-monospace, Consolas, monospace; }
+  .example { font-size: .95rem; overflow-wrap: anywhere; }
+  .legend { color: var(--muted); font-size: .9rem; }
+  .blocks {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(.2rem, 1vw, .6rem);
+    padding: 0;
+    margin: 1.5rem 0 .7rem;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .blocks li { display: grid; text-align: center; }
+  .blocks span { color: var(--muted); font-size: .85rem; margin-bottom: .3rem; }
+  .blocks code {
+    border-radius: .4rem;
+    padding: .75rem 0;
+    background: var(--surface);
+    font-size: clamp(.87rem, 3vw, 1.2rem);
+  }
+  .blocks .in-window code {
+    background: var(--window);
+    color: var(--accent);
+    font-weight: bold;
+    box-shadow: inset 0 -3px var(--accent);
+  }
+  .blocks .current span {
+    color: var(--accent);
+    text-decoration: underline 2px;
+    text-underline-offset: .15rem;
+    font-weight: bold;
+  }
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  button {
+    font: inherit;
+    color: inherit;
+    background: Canvas;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    padding: .45rem .85rem;
+    cursor: pointer;
+  }
+  [data-next]:enabled { background: var(--accent); color: Canvas; border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  [data-step] { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  [data-event] { min-height: 3.2em; margin: .4rem 0 .8rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<main id="leetcode-30-window">
+  <div class="topic">0030 · 滑动窗口</div>
+  <h1>串联所有单词的子串</h1>
+  <div class="example">
+    s = "xbarfoofoobarbazfooxxx"<br>
+    words = ["bar", "foo", "baz"]
+  </div>
+  <p>从下标 1 开始，每次读 3 个字符。窗口需要恰好包含每个词各一次，顺序不限。</p>
+  <ol class="blocks tabular-nums" aria-label="偏移量为 1 的单词块">
+    <li><span class="text-small">1</span><code>bar</code></li>
+    <li><span class="text-small">4</span><code>foo</code></li>
+    <li><span class="text-small">7</span><code>foo</code></li>
+    <li><span class="text-small">10</span><code>bar</code></li>
+    <li><span class="text-small">13</span><code>baz</code></li>
+    <li><span class="text-small">16</span><code>foo</code></li>
+    <li><span class="text-small">19</span><code>xxx</code></li>
+  </ol>
+  <p class="legend">蓝色底纹表示窗口内的词。带下划线的数字是当前词的起点 j，l 表示窗口左端。</p>
+  <code data-position>off = 1，l = 1，j = 1</code>
+  <p data-event aria-live="polite">窗口为空，ans = []</p>
+  <div class="controls">
+    <button type="button" data-prev disabled>上一步</button>
+    <button type="button" data-next>下一步</button>
+    <button type="button" data-reset disabled>重置</button>
+    <span data-step></span>
+  </div>
+</main>
+<script>
+(() => {
+  const root = document.getElementById('leetcode-30-window');
+  const prev = root.querySelector('[data-prev]');
+  const next = root.querySelector('[data-next]');
+  const reset = root.querySelector('[data-reset]');
+  const counter = root.querySelector('[data-step]');
+  const blocks = Array.from(root.querySelectorAll('li'));
+  const position = root.querySelector('[data-position]');
+  const eventLine = root.querySelector('[data-event]');
+  const frames = [
+    [1, 1, false, '窗口为空，ans = []'],
+    [1, 1, true, '加入 bar'],
+    [1, 4, true, '加入 foo'],
+    [1, 7, true, '加入第二个 foo，foo 超额'],
+    [4, 7, true, '移出 bar，foo 依然超额'],
+    [7, 7, true, '移出左边的 foo，剩下一个 foo'],
+    [7, 10, true, '加入 bar'],
+    [7, 13, true, '加入 baz，窗口长度为 9，ans = [7]'],
+    [10, 13, true, '命中后移出最左边的 foo'],
+    [10, 16, true, '加入 foo，再次命中，ans = [7, 10]'],
+    [13, 16, true, '命中后移出最左边的 bar'],
+    [22, 19, false, '遇到 xxx，清空窗口，ans = [7, 10]']
+  ];
+  let step = 0;
+
+  function render() {
+    const [l, j, hasWindow, message] = frames[step];
+    position.textContent = `off = 1，l = ${l}，j = ${j}`;
+    eventLine.textContent = message;
+    counter.textContent = `${step + 1} / ${frames.length}`;
+    blocks.forEach((block, index) => {
+      const start = 1 + index * 3;
+      const inWindow = hasWindow && l <= start && start <= j;
+      block.classList.toggle('in-window', inWindow);
+      block.classList.toggle('current', start === j);
+      if (start === j) block.setAttribute('aria-current', 'true');
+      else block.removeAttribute('aria-current');
+      const word = block.querySelector('code').textContent;
+      block.setAttribute('aria-label', `${start} ${word}，${inWindow ? '窗口内' : '窗口外'}`);
+    });
+    prev.disabled = step === 0;
+    reset.disabled = step === 0;
+    next.disabled = step === frames.length - 1;
+  }
+
+  function restore(state) {
+    const saved = state?.privateContent?.step;
+    if (Number.isInteger(saved) && saved >= 0 && saved < frames.length) step = saved;
+    render();
+  }
+
+  function move(delta) {
+    step = Math.max(0, Math.min(frames.length - 1, step + delta));
+    render();
+    const [l, j] = frames[step];
+    window.openai?.setWidgetState?.({ modelContent: { l, j, off: 1 }, privateContent: { step } }).catch(() => {});
+  }
+
+  prev.addEventListener('click', () => move(-1));
+  next.addEventListener('click', () => move(1));
+  reset.addEventListener('click', () => move(-step));
+  window.addEventListener('openai:set_globals', (event) => restore(event.detail?.globals?.widgetState));
+  restore(window.openai?.widgetState);
+})();
+</script>
+</body>
+</html>

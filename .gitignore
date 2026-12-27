@@ -2,7 +2,9 @@
 *.out
 *.o
 *.tmp
+
 .vscode/
+.zcode/
 .mimosa/
 .video_agent/
 .v2c/
